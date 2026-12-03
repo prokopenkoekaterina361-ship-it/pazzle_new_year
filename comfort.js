@@ -8,17 +8,14 @@ function visibilityPause(){if(document.hidden&&screen==='game'&&activePuzzle()){
 function levelMarks(id){return `<div class="level-marks" aria-label="Пройденные сложности">${counts.map((n,l)=>`<span class="${completed.includes(id+':'+l)?'passed':''}">${completed.includes(id+':'+l)?'✓ ':''}${n}</span>`).join('')}</div>`;}
 function progressLabel(id){return saved&&saved.story===id&&saved.placed.length<counts[saved.level]?`В процессе · ${saved.placed.length} из ${counts[saved.level]}`:earnedStory(id)?'✓ Уже собрано':'Можно собирать';}
 function recordNote(){const result=storyResults[storyId+':'+level];return result?`<p class="record-note">${icon('star')} Ваш рекорд: ${time(result.bestTime)} · Минимум подсказок: ${result.leastHints}</p>`:'';}
-function zoomTools(){return `<div class="zoom-tools" aria-label="Масштаб поля"><button onclick="setBoardZoom(boardZoom-.5)" aria-label="Уменьшить поле">−</button><output id="zoomValue">${Math.round(boardZoom*100)}%</output><button onclick="setBoardZoom(boardZoom+.5)" aria-label="Увеличить поле">+</button><button onclick="setBoardZoom(1)">Сбросить</button><button id="panMode" onclick="toggleBoardPan()" aria-pressed="${boardPan}">${boardPan?'Размещать детали':'Двигать поле'}</button><button onclick="toggleGameFullscreen()" aria-label="Развернуть игровое поле">На весь экран</button></div>`;}
+function zoomTools(){return '<div class="zoom-tools"><span class="fit-note">Поле целиком</span><button onclick="toggleGameFullscreen()" aria-label="Развернуть игровое поле">На весь экран</button></div>';}
 function setBoardZoom(value){boardZoom=Math.max(1,Math.min(3,value));applyBoardZoom();}
-function applyBoardZoom(){const board=$('.board'),scroller=$('.board-scroller');if(!board||!scroller)return;board.style.width=boardZoom*100+'%';board.style.maxWidth='none';scroller.classList.toggle('panning',boardPan);if($('#zoomValue'))$('#zoomValue').textContent=Math.round(boardZoom*100)+'%';if($('#panMode')){$('#panMode').textContent=boardPan?'Размещать детали':'Двигать поле';$('#panMode').setAttribute('aria-pressed',String(boardPan));}}
+function applyBoardZoom(){const board=$('.board'),box=$('.board-scroller');if(!board||!box)return;const ratio=1208/808,w=box.clientWidth,h=box.clientHeight;if(w>0&&h>0){const width=Math.floor(Math.min(w,h*ratio));board.style.width=width+'px';board.style.height=Math.floor(width/ratio)+'px';}else{board.style.width='100%';board.style.height='auto';}board.style.maxWidth='100%';}
+let boardFitObserver=null;
 function toggleBoardPan(){boardPan=!boardPan;applyBoardZoom();}
-async function toggleGameFullscreen(){const area=document.documentElement;try{if(document.fullscreenElement)await document.exitFullscreen();else if(area.requestFullscreen)await area.requestFullscreen();else showModal('<h2>Полный экран недоступен</h2><p>В этом браузере используйте увеличение поля кнопкой «+».</p>');}catch(e){showModal('<h2>Полный экран недоступен</h2><p>Можно увеличить поле кнопкой «+».</p>');}}
+async function toggleGameFullscreen(){const area=document.documentElement;try{if(document.fullscreenElement)await document.exitFullscreen();else if(area.requestFullscreen)await area.requestFullscreen();else showModal('<h2>Полный экран недоступен</h2><p>Поле уже подстроено под размер окна.</p>');}catch(e){showModal('<h2>Полный экран недоступен</h2><p>Поле уже подстроено под размер окна.</p>');}}
 function bindBoardControls(){
- initPieceDragging();applyBoardZoom();const scroller=$('.board-scroller'),board=$('.board');if(!scroller||!board)return;
- let drag=null;
- scroller.onpointerdown=e=>{if(!boardPan)return;drag={x:e.clientX,y:e.clientY,left:scroller.scrollLeft,top:scroller.scrollTop};scroller.setPointerCapture(e.pointerId);e.preventDefault();};
- scroller.onpointermove=e=>{if(!drag)return;scroller.scrollLeft=drag.left+drag.x-e.clientX;scroller.scrollTop=drag.top+drag.y-e.clientY;};
- scroller.onpointerup=scroller.onpointercancel=()=>{drag=null};
+ initPieceDragging();applyBoardZoom();if(boardFitObserver)boardFitObserver.disconnect();if(typeof ResizeObserver!=='undefined'){boardFitObserver=new ResizeObserver(applyBoardZoom);boardFitObserver.observe($('.board-scroller'));}const scroller=$('.board-scroller'),board=$('.board');if(!scroller||!board)return;
  board.ondragover=e=>{e.preventDefault()};board.ondrop=boardDrop;
 }
 function placementFeedback(i){lastPlaced=i;playEffect('place');}
@@ -162,3 +159,4 @@ function playCompletionSound(){
  syncEffectsOutput();
  try{sound.currentTime=0;const playing=sound.play();if(playing&&playing.catch)playing.catch(()=>{});}catch(e){}
 }
+
